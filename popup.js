@@ -47,6 +47,8 @@ let currentSession = null;
 let currentTabId = null;
 let currentView = "network";
 let currentNodes = null;
+let citationStyle = "wikipedia"; // shared by the drawer, search and exports
+let drawerNode = null;
 
 // ─────────────────────────────────────────────
 //  UTILS
@@ -96,6 +98,29 @@ async function getAllTrails() {
     await chrome.storage.local.get("completedTrails");
   return completedTrails;
 }
+
+// ─────────────────────────────────────────────
+//  CITATION STYLE
+// ─────────────────────────────────────────────
+const styleSelects = document.querySelectorAll(".style-select");
+styleSelects.forEach((select) => {
+  Object.entries(CITATION_STYLES).forEach(([value, label]) =>
+    select.add(new Option(label, value)),
+  );
+  select.addEventListener("change", () => setCitationStyle(select.value));
+});
+
+function setCitationStyle(style) {
+  citationStyle = CITATION_STYLES[style] ? style : "wikipedia";
+  styleSelects.forEach((select) => (select.value = citationStyle));
+  chrome.storage.local.set({ citationStyle });
+  if (drawerNode && notesDrawer.classList.contains("open"))
+    openNotesDrawer(drawerNode);
+}
+
+chrome.storage.local
+  .get("citationStyle")
+  .then(({ citationStyle: saved }) => saved && setCitationStyle(saved));
 
 // ─────────────────────────────────────────────
 //  INIT
@@ -771,6 +796,7 @@ function highlightText(text, query) {
 //  NOTES DRAWER
 // ─────────────────────────────────────────────
 function openNotesDrawer(nodeData) {
+  drawerNode = nodeData;
   drawerTitle.textContent = nodeData.title;
   drawerLink.href = nodeData.url;
   notesList.innerHTML = "";
@@ -870,13 +896,6 @@ function buildSources(note, query = "") {
   );
   if (count === 0) return wrap;
 
-  const makeText = (className, text) => {
-    const el = make("div", className);
-    if (query) el.innerHTML = highlightText(text, query); // escapes first
-    else el.textContent = text;
-    return el;
-  };
-
   const details = make("details", "source-details");
   details.appendChild(
     make("summary", "", `Wikipedia cites ${count} source${count > 1 ? "s" : ""}`),
@@ -884,10 +903,19 @@ function buildSources(note, query = "") {
 
   note.citations.forEach((c) => {
     const item = make("div", "source-item");
-    item.appendChild(makeText("", `[${c.marker}] ${c.text}`));
-    (c.works || []).forEach((work) =>
-      item.appendChild(makeText("source-work", work)),
-    );
+    citationLines(c, citationStyle, note.time).forEach((line, i) => {
+      const el = make("div", line.work ? "source-work" : "");
+      if (i === 0) el.append(`[${c.marker}] `);
+      line.segments.forEach((segment) => {
+        const span = make(segment.italic ? "em" : "span", "");
+        if (query) span.innerHTML = highlightText(segment.text, query);
+        else span.textContent = segment.text;
+        el.appendChild(span);
+      });
+      item.appendChild(el);
+      if (line.unconverted)
+        item.appendChild(make("div", "source-none", "Not converted"));
+    });
     if (c.url) item.appendChild(makeLink("Open source ↗", c.url));
     if (c.archiveUrl) item.appendChild(makeLink("Archived ↗", c.archiveUrl));
     details.appendChild(item);
@@ -1246,11 +1274,18 @@ function sourcesHtml(note) {
     .join("");
   if (note.citations.length === 0) return `<div class="sources">${flags}</div>`;
 
+  const lineHtml = (line) =>
+    line.segments
+      .map((s) => (s.italic ? `<em>${esc(s.text)}</em>` : esc(s.text)))
+      .join("") + (line.unconverted ? " <small>(not converted)</small>" : "");
+
   const items = note.citations
     .map(
       (c) =>
-        `<div class="source">[${esc(c.marker)}] ${esc(c.text)}` +
-        (c.works || []).map((w) => `<div>${esc(w)}</div>`).join("") +
+        `<div class="source">[${esc(c.marker)}] ` +
+        citationLines(c, citationStyle, note.time)
+          .map((line, i) => (i ? `<div>${lineHtml(line)}</div>` : lineHtml(line)))
+          .join("") +
         `<div>${link("Open source", c.url)}${link("Archived", c.archiveUrl)}</div></div>`,
     )
     .join("");
@@ -1270,9 +1305,15 @@ function sourcesMarkdown(note) {
 
   if (note.citations.length > 0) {
     md += `> Wikipedia cites:\n>\n`;
+    const lineMd = (line) =>
+      line.segments
+        .map((s) => (s.italic ? `*${escMd(s.text)}*` : escMd(s.text)))
+        .join("") + (line.unconverted ? " (not converted)" : "");
+
     note.citations.forEach((c) => {
-      md += `> - \\[${c.marker}\\] ${escMd(c.text)}${link("Open source", c.url)}${link("Archived", c.archiveUrl)}\n`;
-      (c.works || []).forEach((w) => (md += `>   - ${escMd(w)}\n`));
+      const [first, ...rest] = citationLines(c, citationStyle, note.time);
+      md += `> - \\[${c.marker}\\] ${lineMd(first)}${link("Open source", c.url)}${link("Archived", c.archiveUrl)}\n`;
+      rest.forEach((line) => (md += `>   - ${lineMd(line)}\n`));
     });
     if (note.revisionUrl)
       md += `>\n>${link("Article version you read", note.revisionUrl)}\n`;

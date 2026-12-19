@@ -389,10 +389,14 @@
         z-index: 1;
       }
       .panel-close-btn {
-        flex: 0;
+        flex: none;
+        white-space: nowrap;
         padding: 4px 10px;
         font-size: 11px;
         color: #888;
+        background: #1a1a1a;
+        border: 1px solid #2a2a2a;
+        cursor: pointer;
       }
 
       /* ── End trail modal ── */
@@ -810,6 +814,20 @@
         color: #7eb8f7;
         text-decoration: none;
       }
+      .style-select {
+        font: 11px "Georgia", serif;
+        color: #ccc;
+        background: #1a1a1a;
+        border: 1px solid #2a2a2a;
+        border-radius: 4px;
+        padding: 2px 4px;
+      }
+      .style-label {
+        font-size: 11px;
+        color: #777;
+        margin-left: auto;
+        margin-right: 8px;
+      }
       .no-notes {
         padding: 16px;
         text-align: center;
@@ -981,6 +999,10 @@
     <div id="history-panel" class="overlay-panel">
       <div class="panel-header">
         <span>Past Trails</span>
+        <label class="style-label">
+          Cite as
+          <select class="style-select"></select>
+        </label>
         <button id="btn-close-history" class="panel-close-btn">✕ Close</button>
       </div>
       <div id="history-list"></div>
@@ -1010,6 +1032,7 @@
           >Notes — <span id="drawer-node-title"></span
         ></span>
         <div style="display: flex; align-items: center; gap: 6px">
+          <select class="style-select" aria-label="Citation style"></select>
           <a id="drawer-wiki-link" class="drawer-link" target="_blank"
             >Open article ↗</a
           >
@@ -1019,6 +1042,7 @@
       <div class="notes-list" id="notes-list"></div>
     </div>
 
+    <script src="citations.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

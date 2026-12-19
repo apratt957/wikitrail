@@ -78,7 +78,9 @@ function captureCitations() {
     const works = [...body.querySelectorAll('a[href*="#CITEREF"]')]
       .map(byFragment)
       .filter(Boolean)
-      .map((el) => describeSource(el.closest("cite") || el));
+      .map((el) => describeSource(el.closest("cite") || el))
+      // A footnote can point at the same work twice (different pages)
+      .filter((w, i, all) => all.findIndex((x) => x.text === w.text) === i);
 
     const own = body.querySelector("cite");
     const main = works.length
@@ -92,7 +94,8 @@ function captureCitations() {
       // The footnote as Wikipedia words it (keeps page numbers)
       text: cleanText(body),
       // Full bibliography entries behind a short footnote
-      works: [...new Set(works.map((w) => w.text))],
+      works: works.map((w) => w.text),
+      workCoins: works.map((w) => w.coins),
       marker: sup.textContent.trim().slice(1, -1),
       relation,
     };
