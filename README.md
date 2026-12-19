@@ -19,6 +19,9 @@ WikiTrail automatically detects when you open a Wikipedia article and starts rec
 **Notes via right-click**
 Highlight any text on a Wikipedia page, right-click, and choose _Save to current trail node_. The note is saved to that article and links back to the exact highlighted passage via a text fragment URL, so one tap takes you straight back to it.
 
+**Sources for your notes**
+Each note keeps the sources Wikipedia cites for the highlighted passage. Include the footnote number in your highlight; without one, the next source in the paragraph is saved and labelled as such. Sources appear with your notes, in search and in both exports.
+
 **Search across all notes**
 A global search panel queries every note you've ever saved, across every trail, with results linked back to the article and session they came from. Matches are highlighted inline.
 
@@ -54,8 +57,10 @@ The extension folder should contain:
 wikitrail/
 ├── manifest.json
 ├── background.js
+├── capture.js
 ├── popup.html
 ├── popup.js
+├── welcome.html
 └── d3.min.js
 └── icons
 ```
@@ -119,6 +124,7 @@ Click **Search Notes** to open the global search panel. Type any query to search
 | `storage`               | Save session data and completed trails locally                             |
 | `activeTab`             | Access the current tab when the popup is open                              |
 | `contextMenus`          | Add the _Save to current trail node_ right-click option on Wikipedia pages |
+| `scripting`             | Read the footnotes around a highlighted passage when you save a note       |
 | `*://*.wikipedia.org/*` | Track navigation and enable the context menu on Wikipedia only             |
 
 ---

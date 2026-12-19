@@ -670,6 +670,7 @@ function performSearch(query, trails) {
     ? allNotes.filter(
         (r) =>
           r.note.text.toLowerCase().includes(q) ||
+          sourceSearchText(r.note).includes(q) ||
           r.articleTitle.toLowerCase().includes(q) ||
           r.trailName.toLowerCase().includes(q),
       )
@@ -728,6 +729,16 @@ function performSearch(query, trails) {
       metaEl.appendChild(trailSpan);
 
       item.appendChild(noteEl);
+      const sourcesEl = buildSources(note, q);
+      if (sourcesEl) {
+        // Open the list when the match is inside it
+        const details = sourcesEl.querySelector("details");
+        if (details && q && sourceSearchText(note).includes(q))
+          details.open = true;
+        // Expanding or following a source shouldn't leave the search panel
+        sourcesEl.addEventListener("click", (e) => e.stopPropagation());
+        item.appendChild(sourcesEl);
+      }
       item.appendChild(metaEl);
 
       // Clicking the result row opens the trail graph at that article
@@ -793,12 +804,103 @@ function openNotesDrawer(nodeData) {
       timeEl.textContent = timeStr;
 
       div.appendChild(textEl);
+      const sourcesEl = buildSources(note);
+      if (sourcesEl) div.appendChild(sourcesEl);
       div.appendChild(timeEl);
       notesList.appendChild(div);
     });
   }
 
+  notesDrawer.scrollTop = 0;
   notesDrawer.classList.add("open");
+}
+
+// Caveats about a note's sources, worded the same everywhere they appear
+function sourceFlags(note) {
+  if (!note.citations) return [];
+  if (note.citations.length === 0)
+    return [
+      note.citationNeeded
+        ? "Wikipedia marks this as citation needed"
+        : "No source found",
+    ];
+  const flags = [];
+  if (note.citations.some((c) => c.relation === "following"))
+    flags.push("Nearest following source, not in your highlight");
+  if (note.citationNeeded)
+    flags.push("Part of this is marked citation needed");
+  return flags;
+}
+
+// Everything about a note's sources that search should match
+function sourceSearchText(note) {
+  return (note.citations || [])
+    .flatMap((c) => [c.text, ...(c.works || [])])
+    .join("\n")
+    .toLowerCase();
+}
+
+// Sources Wikipedia cites for a note. Returns null when there is nothing to
+// say: notes saved before citation capture, or a page that couldn't be read.
+function buildSources(note, query = "") {
+  if (!note.citations) return null;
+
+  const make = (tag, className, text) => {
+    const el = document.createElement(tag);
+    el.className = className;
+    if (text) el.textContent = text;
+    return el;
+  };
+  const makeLink = (text, href) => {
+    const a = make("a", "source-link", text);
+    a.href = href;
+    a.target = "_blank";
+    return a;
+  };
+
+  const wrap = make("div", "note-sources");
+  const count = note.citations.length;
+
+  // Flags sit outside <details> so they show while it is collapsed
+  const quiet = count === 0 && !note.citationNeeded;
+  sourceFlags(note).forEach((flag) =>
+    wrap.appendChild(
+      make("div", quiet ? "source-none" : "source-warning", flag),
+    ),
+  );
+  if (count === 0) return wrap;
+
+  const makeText = (className, text) => {
+    const el = make("div", className);
+    if (query) el.innerHTML = highlightText(text, query); // escapes first
+    else el.textContent = text;
+    return el;
+  };
+
+  const details = make("details", "source-details");
+  details.appendChild(
+    make("summary", "", `Wikipedia cites ${count} source${count > 1 ? "s" : ""}`),
+  );
+
+  note.citations.forEach((c) => {
+    const item = make("div", "source-item");
+    item.appendChild(makeText("", `[${c.marker}] ${c.text}`));
+    (c.works || []).forEach((work) =>
+      item.appendChild(makeText("source-work", work)),
+    );
+    if (c.url) item.appendChild(makeLink("Open source ↗", c.url));
+    if (c.archiveUrl) item.appendChild(makeLink("Archived ↗", c.archiveUrl));
+    details.appendChild(item);
+  });
+
+  if (note.revisionUrl) {
+    details.appendChild(
+      makeLink("Article version you read ↗", note.revisionUrl),
+    );
+  }
+
+  wrap.appendChild(details);
+  return wrap;
 }
 
 btnCloseDrawer.addEventListener("click", () =>
@@ -972,7 +1074,7 @@ function exportHtml(trail) {
           const textHtml = note.url
             ? `<a class="note-link" href="${esc(note.url)}">${esc(note.text)}</a>`
             : `<span class="note-text">${esc(note.text)}</span>`;
-          return `<div class="note">${textHtml}<div class="note-meta">${t}</div></div>`;
+          return `<div class="note">${textHtml}${sourcesHtml(note)}<div class="note-meta">${t}</div></div>`;
         })
         .join("");
       const cls = i === 0 ? "first" : i === nodes.length - 1 ? "last" : "";
@@ -1029,6 +1131,10 @@ h2{font-size:15px;color:#aaa;margin-bottom:16px;padding-bottom:8px;border-bottom
 .note-link{font-size:12px;color:#7eb8f7;line-height:1.5;text-decoration:none;display:block}
 .note-link:hover,.note-link:active{text-decoration:underline}
 .note-meta{font-size:10px;color:#444;margin-top:4px}
+.sources{margin-top:8px;font-size:11px;color:#999;line-height:1.5;overflow-wrap:anywhere}
+.sources a{color:#7eb8f7;text-decoration:none;margin-right:10px}
+.flag{color:#f7d67e}
+.source{margin-top:6px;padding-left:8px;border-left:2px solid #1e3a5a}
 footer{margin-top:40px;padding-top:16px;border-top:1px solid #1a1a1a;font-size:11px;color:#333;text-align:center}
 @media(max-width:480px){.notes{margin-left:0}}
 </style>
@@ -1114,6 +1220,7 @@ function exportMarkdown(trail) {
         } else {
           md += `> ${note.text}  \n`;
         }
+        md += sourcesMarkdown(note);
         md += `> <sub>${t}</sub>\n`;
       });
     }
@@ -1129,6 +1236,51 @@ function exportMarkdown(trail) {
 // ─────────────────────────────────────────────
 //  EXPORT HELPERS
 // ─────────────────────────────────────────────
+function sourcesHtml(note) {
+  if (!note.citations) return "";
+  const link = (label, url) =>
+    url ? `<a href="${esc(url)}">${label}</a>` : "";
+
+  const flags = sourceFlags(note)
+    .map((f) => `<div class="flag">${esc(f)}</div>`)
+    .join("");
+  if (note.citations.length === 0) return `<div class="sources">${flags}</div>`;
+
+  const items = note.citations
+    .map(
+      (c) =>
+        `<div class="source">[${esc(c.marker)}] ${esc(c.text)}` +
+        (c.works || []).map((w) => `<div>${esc(w)}</div>`).join("") +
+        `<div>${link("Open source", c.url)}${link("Archived", c.archiveUrl)}</div></div>`,
+    )
+    .join("");
+
+  return `<div class="sources">${flags}<div>Wikipedia cites:</div>${items}${link("Article version you read", note.revisionUrl)}</div>`;
+}
+
+// Sources as a list inside the note's blockquote
+function sourcesMarkdown(note) {
+  if (!note.citations) return "";
+  // Citation text is plain text: stop [ ] * _ etc. being read as formatting
+  const escMd = (s) => String(s).replace(/[\\`*_\[\]<>]/g, "\\$&");
+  const link = (label, url) => (url ? ` [${label}](<${url}>)` : "");
+
+  let md = ">\n";
+  sourceFlags(note).forEach((f) => (md += `> **${f}**  \n`));
+
+  if (note.citations.length > 0) {
+    md += `> Wikipedia cites:\n>\n`;
+    note.citations.forEach((c) => {
+      md += `> - \\[${c.marker}\\] ${escMd(c.text)}${link("Open source", c.url)}${link("Archived", c.archiveUrl)}\n`;
+      (c.works || []).forEach((w) => (md += `>   - ${escMd(w)}\n`));
+    });
+    if (note.revisionUrl)
+      md += `>\n>${link("Article version you read", note.revisionUrl)}\n`;
+  }
+
+  return md + ">\n";
+}
+
 function buildFilename(trail, ext) {
   const date = new Date(trail.startTime);
   const slug = (trail.name || "wikitrail")

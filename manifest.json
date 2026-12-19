@@ -3,7 +3,7 @@
   "name": "WikiTrail",
   "description": "Map your Wikipedia rabbit holes",
   "version": "1.0",
-  "permissions": ["tabs", "storage", "activeTab", "contextMenus"],
+  "permissions": ["tabs", "storage", "activeTab", "contextMenus", "scripting"],
   "host_permissions": ["*://*.wikipedia.org/*"],
   "background": {
     "service_worker": "background.js"
