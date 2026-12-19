@@ -11,9 +11,12 @@
         padding: 0;
         box-sizing: border-box;
       }
+      :root {
+        interpolate-size: allow-keywords;
+      }
       body {
         width: 480px;
-        min-height: 520px;
+        height: 600px; /* the tallest popup Chrome allows */
         background: #0f0f0f;
         color: #f0f0f0;
         font-family: "Georgia", serif;
@@ -142,7 +145,7 @@
         position: relative;
         overflow: hidden;
         background: #0f0f0f;
-        min-height: 300px;
+        min-height: 100px; /* gives way to the notes drawer */
       }
       #graph-container svg {
         width: 100%;
@@ -237,6 +240,14 @@
         gap: 8px;
         border-top: 1px solid #1e1e1e;
         background: #0f0f0f;
+        height: auto;
+        overflow: hidden;
+        transition:
+          height 0.25s ease,
+          padding 0.25s ease,
+          border-width 0.25s,
+          opacity 0.2s ease,
+          visibility 0.25s;
       }
       button {
         flex: 1;
@@ -378,10 +389,14 @@
         z-index: 1;
       }
       .panel-close-btn {
-        flex: 0;
+        flex: none;
+        white-space: nowrap;
         padding: 4px 10px;
         font-size: 11px;
         color: #888;
+        background: #1a1a1a;
+        border: 1px solid #2a2a2a;
+        cursor: pointer;
       }
 
       /* ── End trail modal ── */
@@ -648,27 +663,50 @@
       }
 
       /* ── Notes Drawer ── */
+      /* Closed is zero height rather than display:none, so it can animate */
       #notes-drawer {
-        display: none;
+        display: flex;
         flex-direction: column;
-        border-top: 1px solid #222;
+        flex-shrink: 0;
+        height: 0;
+        max-height: 260px;
+        overflow: hidden;
+        visibility: hidden;
+        border-top: 0 solid #222;
         background: #111;
-        max-height: 200px;
-        overflow-y: auto;
-        animation: slideUp 0.2s ease;
+        opacity: 0;
+        transition:
+          height 0.25s ease,
+          opacity 0.2s ease,
+          border-width 0.25s,
+          visibility 0.25s;
       }
       #notes-drawer.open {
-        display: flex;
+        height: auto;
+        overflow-y: auto;
+        visibility: visible;
+        border-top-width: 1px;
+        opacity: 1;
       }
-      @keyframes slideUp {
-        from {
-          opacity: 0;
-          transform: translateY(8px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
+      /* Lend the button row's space to the graph while reading notes */
+      body:has(#notes-drawer.open) #controls {
+        height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        border-top-width: 0;
+        opacity: 0;
+        visibility: hidden;
+      }
+      /* Source lists expand and collapse instead of jumping */
+      .source-details::details-content {
+        height: 0;
+        overflow: hidden;
+        transition:
+          height 0.2s ease,
+          content-visibility 0.2s allow-discrete;
+      }
+      .source-details[open]::details-content {
+        height: auto;
       }
       .drawer-header {
         display: flex;
@@ -746,11 +784,62 @@
       .note-link:hover {
         text-decoration: underline;
       }
+      .note-sources {
+        margin-top: 6px;
+        font-size: 10px;
+        overflow-wrap: anywhere;
+      }
+      .source-warning {
+        color: #f7d67e;
+      }
+      .source-none {
+        color: #777;
+      }
+      .source-details summary {
+        cursor: pointer;
+        color: #888;
+      }
+      .source-item {
+        margin: 6px 0;
+        padding-left: 8px;
+        border-left: 2px solid #1e3a5a;
+      }
+      .source-work {
+        margin-top: 3px;
+        color: #888;
+      }
+      .source-link {
+        display: inline-block;
+        margin-right: 10px;
+        color: #7eb8f7;
+        text-decoration: none;
+      }
+      .style-select {
+        font: 11px "Georgia", serif;
+        color: #ccc;
+        background: #1a1a1a;
+        border: 1px solid #2a2a2a;
+        border-radius: 4px;
+        padding: 2px 4px;
+      }
+      .style-label {
+        font-size: 11px;
+        color: #777;
+        margin-left: auto;
+        margin-right: 8px;
+      }
       .no-notes {
         padding: 16px;
         text-align: center;
         color: #444;
         font-size: 12px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #notes-drawer,
+        #controls,
+        .source-details::details-content {
+          transition: none !important;
+        }
       }
     </style>
   </head>
@@ -910,6 +999,10 @@
     <div id="history-panel" class="overlay-panel">
       <div class="panel-header">
         <span>Past Trails</span>
+        <label class="style-label">
+          Cite as
+          <select class="style-select"></select>
+        </label>
         <button id="btn-close-history" class="panel-close-btn">✕ Close</button>
       </div>
       <div id="history-list"></div>
@@ -939,6 +1032,7 @@
           >Notes — <span id="drawer-node-title"></span
         ></span>
         <div style="display: flex; align-items: center; gap: 6px">
+          <select class="style-select" aria-label="Citation style"></select>
           <a id="drawer-wiki-link" class="drawer-link" target="_blank"
             >Open article ↗</a
           >
@@ -948,6 +1042,7 @@
       <div class="notes-list" id="notes-list"></div>
     </div>
 
+    <script src="citations.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

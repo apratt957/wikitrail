@@ -2,6 +2,8 @@
 //  WikiTrail — background.js (service worker)
 // ─────────────────────────────────────────────
 
+importScripts("capture.js");
+
 const WIKI_PATTERN = /^https?:\/\/([a-z]+\.)?wikipedia\.org\/wiki\/([^#?]+)/;
 
 // ─────────────────────────────────────────────
@@ -279,6 +281,20 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const selectedText = info.selectionText?.trim();
   if (!selectedText) return;
 
+  // Read the page first: the selection may change, and the session must be
+  // loaded afterwards so we don't overwrite navigation that happens meanwhile.
+  let captured = null;
+  try {
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: captureCitations,
+    });
+    captured = injection?.result || null;
+    console.log("[WikiTrail] Citation capture:", injection);
+  } catch (e) {
+    console.warn("[WikiTrail] Could not read citations:", e);
+  }
+
   const session = await getTabSession(tab.id);
   if (!session) {
     console.log("[WikiTrail] No active session for this tab — note not saved.");
@@ -305,10 +321,23 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   // footnote markers ([1], [2]), quotes, or special characters fail to match
   // reliably. A short prefix is enough to uniquely locate the passage.
   const baseUrl = node.url.split("#")[0];
-  const prefixWords = selectedText.trim().split(/\s+/).slice(0, 8).join(" ");
+  // Stop at the first footnote marker so it can't break the match.
+  const plain = selectedText.split(/\[\d+\]/).find((part) => part.trim());
+  const prefixWords = (plain || selectedText)
+    .trim()
+    .split(/\s+/)
+    .slice(0, 8)
+    .join(" ");
   const fragmentUrl = `${baseUrl}#:~:text=${encodeURIComponent(prefixWords)}`;
 
-  node.notes.push({ text: selectedText, url: fragmentUrl, time: Date.now() });
+  // `captured` is null if the page couldn't be read, which is different
+  // from a passage that has no citations (an empty array).
+  node.notes.push({
+    text: selectedText,
+    url: fragmentUrl,
+    time: Date.now(),
+    ...captured,
+  });
 
   await saveTabSession(tab.id, session);
   console.log(`[WikiTrail] Note saved to "${node.title}":`, selectedText);
@@ -318,10 +347,20 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 //  INSTALL / STARTUP
 // ─────────────────────────────────────────────
 
-chrome.runtime.onInstalled.addListener(async () => {
+// Opens on first install, and once for people updating from a version without
+// the page. The stored flag keeps later updates from opening it again.
+async function showWelcomeOnce(reason) {
+  if (reason !== "install" && reason !== "update") return;
+  const { welcomeShown } = await chrome.storage.local.get("welcomeShown");
+  if (welcomeShown) return;
+  await chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
+  await chrome.storage.local.set({ welcomeShown: true });
+}
+
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   await chrome.storage.local.remove("activeSession"); // remove old single-session key
-  await chrome.storage.local.remove("activeTabSessions"); // start fresh
   registerContextMenu();
+  await showWelcomeOnce(reason);
   console.log("WikiTrail installed.");
 });
 

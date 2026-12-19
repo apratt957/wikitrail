@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Welcome to WikiTrail</title>
+    <link rel="icon" href="icons/wikitrail-icon-48.png" />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        background: #0f0f0f;
+        color: #bbb;
+        font-family: "Georgia", serif;
+        font-size: 15px;
+        line-height: 1.6;
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 56px 24px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 28px;
+      }
+      h1 {
+        font-size: 24px;
+        color: #fff;
+      }
+      h1 span {
+        color: #7eb8f7;
+      }
+      h2 {
+        font-size: 15px;
+        color: #fff;
+        margin-bottom: 10px;
+      }
+      section {
+        background: #141414;
+        border: 1px solid #1e1e1e;
+        border-radius: 8px;
+        padding: 20px 22px;
+        margin-bottom: 16px;
+      }
+      p + p {
+        margin-top: 10px;
+      }
+      .example {
+        margin: 14px 0;
+        padding: 10px 14px;
+        background: #0f0f0f;
+        border-radius: 6px;
+        color: #ddd;
+      }
+      mark {
+        background: #1e3a5a;
+        color: #fff;
+        padding: 2px 0;
+      }
+      sup {
+        color: #7eb8f7;
+      }
+      .warning {
+        color: #f7d67e;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <img src="icons/wikitrail-icon-48.png" alt="" width="36" height="36" />
+      <h1>Wiki<span>Trail</span></h1>
+    </header>
+
+    <section>
+      <h2>Saving a note</h2>
+      <p>
+        Highlight text on a Wikipedia article, right-click, and choose
+        <strong>Save to current trail node</strong>. WikiTrail also saves the
+        sources Wikipedia cites for that passage.
+      </p>
+    </section>
+
+    <section>
+      <h2>Include the footnote number in your highlight</h2>
+      <div class="example">
+        <mark>The bridge opened in 1894.<sup>[3]</sup></mark> Traffic doubled
+        within a decade.<sup>[4]</sup>
+      </div>
+      <p>This highlight captures source [3].</p>
+      <p>
+        If your highlight has no footnote number, WikiTrail saves the next one in
+        the same paragraph and labels it
+        <span class="warning"
+          >“Nearest following source, not in your highlight”</span
+        >.
+      </p>
+      <p>
+        If Wikipedia marks the passage “citation needed” first, no source is
+        borrowed.
+      </p>
+    </section>
+
+    <section>
+      <h2>Finding your sources</h2>
+      <p>
+        Open WikiTrail, click an article in your trail, and expand
+        <strong>Wikipedia cites…</strong> under a note. Notes saved before this
+        feature have no sources.
+      </p>
+      <p>
+        These are the sources Wikipedia attaches to the text. Check them before
+        relying on them.
+      </p>
+    </section>
+  </body>
+</html>
