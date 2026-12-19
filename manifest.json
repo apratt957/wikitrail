@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "WikiTrail",
   "description": "Map your Wikipedia rabbit holes",
-  "version": "1.0",
+  "version": "1.1",
   "permissions": ["tabs", "storage", "activeTab", "contextMenus", "scripting"],
   "host_permissions": ["*://*.wikipedia.org/*"],
   "background": {
